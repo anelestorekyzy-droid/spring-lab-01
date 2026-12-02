@@ -1,4 +1,3 @@
-
 package kz.iitu.springlab.catalog;
 
 import org.junit.jupiter.api.Test;
@@ -13,8 +12,11 @@ class BookServiceCoverageTest {
     private final BookRepository repository =
             mock(BookRepository.class);
 
+    private final SearchIndexService searchIndexService =
+            mock(SearchIndexService.class);
+
     private final BookService service =
-            new BookService(repository);
+            new BookService(repository, searchIndexService);
 
     @Test
     void shouldReturnAllBooksWhenAuthorIsNull() {

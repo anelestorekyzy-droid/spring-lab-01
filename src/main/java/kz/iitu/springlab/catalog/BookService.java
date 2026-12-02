@@ -1,5 +1,6 @@
 package kz.iitu.springlab.catalog;
 
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -12,9 +13,14 @@ import java.util.Optional;
 public class BookService {
 
     private final BookRepository repository;
+    private final SearchIndexService searchIndexService;
 
-    public BookService(BookRepository repository) {
+    public BookService(
+            BookRepository repository,
+            SearchIndexService searchIndexService) {
+
         this.repository = repository;
+        this.searchIndexService = searchIndexService;
     }
 
     public List<Book> findAll(String author) {
@@ -34,9 +40,12 @@ public class BookService {
         return repository.findById(id);
     }
 
+    @CacheEvict(cacheNames = "books", allEntries = true)
     public Book create(Book book) {
+
         Authentication auth =
-                SecurityContextHolder.getContext().getAuthentication();
+                SecurityContextHolder.getContext()
+                        .getAuthentication();
 
         String username = auth.getName();
 
@@ -48,13 +57,19 @@ public class BookService {
                 username
         );
 
-        return repository.save(newBook);
+        Book saved = repository.save(newBook);
+
+        searchIndexService.updateIndex(saved);
+
+        return saved;
     }
 
+    @CacheEvict(cacheNames = "books", allEntries = true)
     @PreAuthorize("hasRole('ADMIN') or @bookSecurity.isOwner(#p0, authentication.name)")
     public Optional<Book> update(long id, Book book) {
 
         return repository.findById(id).map(existing -> {
+
             Book updated = new Book(
                     id,
                     book.title(),
@@ -63,12 +78,24 @@ public class BookService {
                     existing.owner()
             );
 
-            return repository.save(updated);
+            Book saved = repository.save(updated);
+
+            searchIndexService.updateIndex(saved);
+
+            return saved;
         });
     }
 
+    @CacheEvict(cacheNames = "books", allEntries = true)
     @PreAuthorize("hasRole('ADMIN') or @bookSecurity.isOwner(#p0, authentication.name)")
     public boolean delete(long id) {
-        return repository.deleteById(id);
+
+        boolean removed = repository.deleteById(id);
+
+        if (removed) {
+            searchIndexService.removeIndex(id);
+        }
+
+        return removed;
     }
 }

@@ -1,65 +1,93 @@
-
 package kz.iitu.springlab.catalog;
 
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
 
 @Repository
 public class BookRepository {
 
-    private final Map<Long, Book> storage =
-            new ConcurrentHashMap<>();
+    private final JdbcTemplate jdbcTemplate;
 
-    private final AtomicLong sequence = new AtomicLong();
-
-    public BookRepository() {
-        save(new Book(
-                null, "Effective Java",
-                "Joshua Bloch", 2018, "admin"
-        ));
-
-        save(new Book(
-                null, "Clean Code",
-                "Robert Martin", 2008, "user"
-        ));
-
-        save(new Book(
-                null, "Spring in Action",
-                "Craig Walls", 2022, "user"
-        ));
+    public BookRepository(JdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
     }
 
+    private final RowMapper<Book> mapper = (rs, rowNum) ->
+            new Book(
+                    rs.getLong("id"),
+                    rs.getString("title"),
+                    rs.getString("author"),
+                    rs.getInt("year"),
+                    rs.getString("owner")
+            );
+
     public List<Book> findAll() {
-        return List.copyOf(storage.values());
+        return jdbcTemplate.query(
+                "SELECT * FROM books ORDER BY id",
+                mapper
+        );
     }
 
     public Optional<Book> findById(long id) {
-        return Optional.ofNullable(storage.get(id));
+        return jdbcTemplate.query(
+                "SELECT * FROM books WHERE id = ?",
+                mapper,
+                id
+        ).stream().findFirst();
     }
 
     public Book save(Book book) {
-        long id = book.id() != null
-                ? book.id()
-                : sequence.incrementAndGet();
 
-        Book stored = new Book(
-                id,
+        if (book.id() == null) {
+
+            Long id = jdbcTemplate.queryForObject(
+                    """
+                    INSERT INTO books
+                    (title, author, year, owner)
+                    VALUES (?, ?, ?, ?)
+                    RETURNING id
+                    """,
+                    Long.class,
+                    book.title(),
+                    book.author(),
+                    book.year(),
+                    book.owner()
+            );
+
+            return new Book(
+                    id,
+                    book.title(),
+                    book.author(),
+                    book.year(),
+                    book.owner()
+            );
+        }
+
+        jdbcTemplate.update(
+                """
+                UPDATE books
+                SET title = ?, author = ?,
+                    year = ?, owner = ?
+                WHERE id = ?
+                """,
                 book.title(),
                 book.author(),
                 book.year(),
-                book.owner()
+                book.owner(),
+                book.id()
         );
 
-        storage.put(id, stored);
-        return stored;
+        return book;
     }
 
     public boolean deleteById(long id) {
-        return storage.remove(id) != null;
+        return jdbcTemplate.update(
+                "DELETE FROM books WHERE id = ?",
+                id
+        ) > 0;
     }
 }
