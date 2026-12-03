@@ -20,7 +20,7 @@ public class CacheWarmupService {
         this.catalogueService = catalogueService;
     }
 
-    @Scheduled(fixedRate = 300000, initialDelay = 10000)
+    @Scheduled(fixedDelay = 300000, initialDelay = 10000)
     public void warmUpCache() {
 
         long start = System.currentTimeMillis();
