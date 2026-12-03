@@ -59,7 +59,7 @@ public class BookService {
 
         Book saved = repository.save(newBook);
 
-        searchIndexService.updateIndex(saved);
+        searchIndexService.updateIndex(saved.id());
 
         return saved;
     }
@@ -80,7 +80,7 @@ public class BookService {
 
             Book saved = repository.save(updated);
 
-            searchIndexService.updateIndex(saved);
+            searchIndexService.updateIndex(saved.id());
 
             return saved;
         });

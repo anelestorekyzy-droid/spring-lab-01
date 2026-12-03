@@ -78,7 +78,7 @@ class CatalogueCacheTest {
         when(bookRepository.save(any(Book.class)))
                 .thenReturn(savedBook);
 
-        when(searchIndexService.updateIndex(savedBook))
+        when(searchIndexService.updateIndex(savedBook.id()))
                 .thenReturn(
                         CompletableFuture.completedFuture(null)
                 );
@@ -99,7 +99,7 @@ class CatalogueCacheTest {
         ));
 
         verify(searchIndexService)
-                .updateIndex(savedBook);
+                .updateIndex(savedBook.id());
 
         assertNull(cache.get("java"));
 

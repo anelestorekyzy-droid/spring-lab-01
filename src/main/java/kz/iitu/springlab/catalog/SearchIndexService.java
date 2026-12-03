@@ -1,3 +1,4 @@
+
 package kz.iitu.springlab.catalog;
 
 import org.slf4j.Logger;
@@ -19,37 +20,62 @@ public class SearchIndexService {
     private final Map<Long, String> searchIndex =
             new ConcurrentHashMap<>();
 
+    private final BookRepository repository;
+
+    public SearchIndexService(BookRepository repository) {
+        this.repository = repository;
+    }
+
     @Async("searchIndexExecutor")
-    public CompletableFuture<Void> updateIndex(Book book) {
+    public CompletableFuture<Void> updateIndex(long bookId) {
 
-        log.info("INDEX UPDATE START: book={}, thread={}",
-                book.title(),
-                Thread.currentThread().getName());
+        long start = System.currentTimeMillis();
 
-        String indexedText =
-                (book.title() + " " + book.author())
-                        .toLowerCase(Locale.ROOT);
+        log.info("INDEX UPDATE START: id={}, thread={}",
+                bookId, Thread.currentThread().getName());
 
-        searchIndex.put(book.id(), indexedText);
+        try {
+            Thread.sleep(2000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return CompletableFuture.failedFuture(e);
+        }
 
-        log.info("INDEX UPDATE COMPLETE: book={}, thread={}",
-                book.title(),
-                Thread.currentThread().getName());
+        repository.findById(bookId).ifPresent(book -> {
+            String indexedText =
+                    (book.title() + " " + book.author())
+                            .toLowerCase(Locale.ROOT);
+
+            searchIndex.put(bookId, indexedText);
+        });
+
+        log.info("INDEX UPDATE COMPLETE: id={}, thread={}, duration={} ms",
+                bookId,
+                Thread.currentThread().getName(),
+                System.currentTimeMillis() - start);
 
         return CompletableFuture.completedFuture(null);
+    }
+
+    public void selfInvocation(long bookId) {
+
+        log.info("SELF INVOCATION: thread={}",
+                Thread.currentThread().getName());
+
+        this.updateIndex(bookId).join();
     }
 
     public Map<Long, String> getSearchIndex() {
         return Map.copyOf(searchIndex);
     }
+
     @Async("searchIndexExecutor")
     public CompletableFuture<Void> removeIndex(long id) {
 
         searchIndex.remove(id);
 
         log.info("INDEX REMOVE COMPLETE: id={}, thread={}",
-                id,
-                Thread.currentThread().getName());
+                id, Thread.currentThread().getName());
 
         return CompletableFuture.completedFuture(null);
     }
